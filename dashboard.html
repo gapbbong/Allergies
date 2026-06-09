@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Allergy Guard Admin Dashboard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: { sans: ['Pretendard','system-ui','sans-serif'] },
+      colors: {
+        surface: '#0f1117',
+        panel: '#1a1d27',
+        card: '#21253a',
+        border: '#2e3350',
+        accent: '#6366f1',
+        emerald: { 400:'#34d399', 500:'#10b981' },
+        amber: { 400:'#fbbf24' },
+        rose: { 400:'#fb7185', 500:'#f43f5e' },
+        sky: { 400:'#38bdf8' },
+        muted: '#8b92b8',
+      }
+    }
+  }
+}
+</script>
+<style>
+body { background:#0f1117; font-family:'Pretendard',sans-serif; }
+.sidebar-item { display:flex; align-items:center; gap:10px; padding:10px 16px; border-radius:10px; font-size:13px; font-weight:600; color:#8b92b8; cursor:pointer; transition:all .2s; }
+.sidebar-item:hover { background:#21253a; color:#e2e8f0; }
+.sidebar-item.active { background:linear-gradient(135deg,#6366f1,#818cf8); color:#fff; box-shadow:0 4px 14px rgba(99,102,241,.3); }
+.stat-card { background:#21253a; border:1px solid #2e3350; border-radius:16px; padding:24px; position:relative; overflow:hidden; }
+.stat-card::before { content:''; position:absolute; top:-40px; right:-40px; width:120px; height:120px; border-radius:50%; opacity:.07; }
+.stat-card.indigo::before { background:#6366f1; }
+.stat-card.rose::before { background:#f43f5e; }
+.stat-card.emerald::before { background:#10b981; }
+.badge { display:inline-flex; align-items:center; gap:4px; padding:3px 10px; border-radius:20px; font-size:11px; font-weight:700; }
+.badge-sent { background:rgba(52,211,153,.15); color:#34d399; border:1px solid rgba(52,211,153,.3); }
+.badge-pending { background:rgba(251,191,36,.12); color:#fbbf24; border:1px solid rgba(251,191,36,.25); }
+.badge-active { background:rgba(99,102,241,.15); color:#818cf8; border:1px solid rgba(99,102,241,.3); }
+.table-row:hover { background:rgba(99,102,241,.05); }
+.pipeline-step { background:#21253a; border:1px solid #2e3350; border-radius:12px; padding:12px 16px; font-size:12px; }
+.pipeline-arrow { color:#6366f1; font-size:18px; display:flex; justify-content:center; }
+.code-block { background:#0f1117; border:1px solid #2e3350; border-radius:10px; padding:14px; font-size:11px; font-family:'Courier New',monospace; line-height:1.7; }
+.dot-pulse { width:8px; height:8px; border-radius:50%; background:#10b981; animation:pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.3)} }
+.scroll-y { overflow-y:auto; }
+.scroll-y::-webkit-scrollbar { width:4px; }
+.scroll-y::-webkit-scrollbar-track { background:transparent; }
+.scroll-y::-webkit-scrollbar-thumb { background:#2e3350; border-radius:4px; }
+</style>
+</head>
+<body class="text-slate-200 min-h-screen flex">
+
+<!-- Sidebar -->
+<aside style="width:240px;min-height:100vh;background:#1a1d27;border-right:1px solid #2e3350;display:flex;flex-direction:column;padding:24px 16px;flex-shrink:0;">
+  <div style="display:flex;align-items:center;gap:10px;padding:8px 8px 28px;">
+    <div style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#6366f1,#818cf8);display:flex;align-items:center;justify-content:center;">
+      <i data-lucide="shield-check" style="width:18px;height:18px;color:#fff;"></i>
+    </div>
+    <div>
+      <div style="font-size:13px;font-weight:800;color:#e2e8f0;line-height:1.1;">Allergy Guard</div>
+      <div style="font-size:10px;color:#8b92b8;font-weight:600;">Admin Dashboard</div>
+    </div>
+  </div>
+
+  <div style="font-size:10px;font-weight:700;color:#4b5280;letter-spacing:.1em;padding:0 8px;margin-bottom:8px;">메인 메뉴</div>
+  <nav style="display:flex;flex-direction:column;gap:4px;flex:1;">
+    <div class="sidebar-item active" onclick="setActive(this,'overview')">
+      <i data-lucide="layout-dashboard" style="width:16px;height:16px;"></i> Overview
+    </div>
+    <div class="sidebar-item" onclick="setActive(this,'students')">
+      <i data-lucide="users" style="width:16px;height:16px;"></i> Student DB
+    </div>
+    <div class="sidebar-item" onclick="setActive(this,'neis')">
+      <i data-lucide="refresh-cw" style="width:16px;height:16px;"></i> NEIS Menu Sync
+    </div>
+    <div class="sidebar-item" onclick="setActive(this,'alerts')">
+      <i data-lucide="bell-ring" style="width:16px;height:16px;"></i> Alert Logs
+      <span style="margin-left:auto;background:#f43f5e;color:#fff;font-size:10px;font-weight:700;padding:1px 7px;border-radius:20px;">3</span>
+    </div>
+  </nav>
+
+  <div style="border-top:1px solid #2e3350;padding-top:16px;margin-top:16px;">
+    <div style="font-size:10px;font-weight:700;color:#4b5280;letter-spacing:.1em;padding:0 8px;margin-bottom:8px;">시스템</div>
+    <div class="sidebar-item"><i data-lucide="settings" style="width:16px;height:16px;"></i> 설정</div>
+    <div class="sidebar-item"><i data-lucide="log-out" style="width:16px;height:16px;"></i> 로그아웃</div>
+  </div>
+
+  <div style="margin-top:16px;background:#21253a;border:1px solid #2e3350;border-radius:12px;padding:12px;">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div style="width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#6366f1,#a78bfa);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;color:#fff;">이</div>
+      <div>
+        <div style="font-size:12px;font-weight:700;color:#e2e8f0;">이갑종 선생님</div>
+        <div style="font-size:10px;color:#8b92b8;">영양교사 · 관리자</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- Main -->
+<main style="flex:1;padding:28px;overflow-y:auto;min-height:100vh;">
+
+  <!-- Top bar -->
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;">
+    <div>
+      <h1 style="font-size:22px;font-weight:800;color:#e2e8f0;margin:0;">Overview</h1>
+      <p style="font-size:12px;color:#8b92b8;margin:4px 0 0;">2026년 6월 9일 월요일 · 오늘 급식 알레르기 현황</p>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div style="display:flex;align-items:center;gap:6px;background:#21253a;border:1px solid #2e3350;border-radius:10px;padding:8px 14px;">
+        <div class="dot-pulse"></div>
+        <span style="font-size:12px;font-weight:600;color:#34d399;">NEIS 연결됨</span>
+      </div>
+      <button style="display:flex;align-items:center;gap:6px;background:linear-gradient(135deg,#6366f1,#818cf8);color:#fff;border:none;border-radius:10px;padding:9px 16px;font-size:12px;font-weight:700;cursor:pointer;">
+        <i data-lucide="refresh-cw" style="width:14px;height:14px;"></i> 지금 동기화
+      </button>
+    </div>
+  </div>
+
+  <!-- Stat Cards -->
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-bottom:28px;">
+    <div class="stat-card indigo">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
+        <div style="background:rgba(99,102,241,.15);border-radius:10px;padding:10px;">
+          <i data-lucide="users" style="width:20px;height:20px;color:#818cf8;"></i>
+        </div>
+        <span class="badge badge-active">전체</span>
+      </div>
+      <div style="font-size:32px;font-weight:800;color:#e2e8f0;line-height:1;">247</div>
+      <div style="font-size:12px;color:#8b92b8;margin-top:6px;">총 등록 학생 수</div>
+      <div style="font-size:11px;color:#34d399;margin-top:8px;display:flex;align-items:center;gap:4px;">
+        <i data-lucide="trending-up" style="width:12px;height:12px;"></i> 지난달 대비 +12명 증가
+      </div>
+    </div>
+
+    <div class="stat-card rose">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
+        <div style="background:rgba(244,63,94,.12);border-radius:10px;padding:10px;">
+          <i data-lucide="alert-triangle" style="width:20px;height:20px;color:#fb7185;"></i>
+        </div>
+        <span class="badge" style="background:rgba(244,63,94,.12);color:#fb7185;border:1px solid rgba(244,63,94,.25);">오늘</span>
+      </div>
+      <div style="font-size:32px;font-weight:800;color:#fb7185;line-height:1;">18</div>
+      <div style="font-size:12px;color:#8b92b8;margin-top:6px;">오늘 고위험 학생 수</div>
+      <div style="font-size:11px;color:#fbbf24;margin-top:8px;display:flex;align-items:center;gap:4px;">
+        <i data-lucide="zap" style="width:12px;height:12px;"></i> 알림 3건 발송 대기 중
+      </div>
+    </div>
+
+    <div class="stat-card emerald">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
+        <div style="background:rgba(16,185,129,.12);border-radius:10px;padding:10px;">
+          <i data-lucide="plug-zap" style="width:20px;height:20px;color:#34d399;"></i>
+        </div>
+        <span class="badge badge-sent">Active</span>
+      </div>
+      <div style="font-size:32px;font-weight:800;color:#34d399;line-height:1;">정상</div>
+      <div style="font-size:12px;color:#8b92b8;margin-top:6px;">NEIS 연결 상태</div>
+      <div style="font-size:11px;color:#34d399;margin-top:8px;display:flex;align-items:center;gap:4px;">
+        <i data-lucide="clock" style="width:12px;height:12px;"></i> 마지막 동기화: 15:50
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Grid: Table + Pipeline -->
+  <div style="display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start;">
+
+    <!-- Lunch Menu Match Log Table -->
+    <div style="background:#1a1d27;border:1px solid #2e3350;border-radius:16px;overflow:hidden;">
+      <div style="padding:20px 24px;border-bottom:1px solid #2e3350;display:flex;align-items:center;justify-content:space-between;">
+        <div>
+          <div style="font-size:15px;font-weight:800;color:#e2e8f0;">오늘의 급식 메뉴 알레르기 매칭 로그</div>
+          <div style="font-size:11px;color:#8b92b8;margin-top:3px;">Today's Lunch Menu Allergy Match Log · 2026.06.09</div>
+        </div>
+        <button style="display:flex;align-items:center;gap:5px;background:#21253a;border:1px solid #2e3350;color:#8b92b8;border-radius:8px;padding:7px 12px;font-size:11px;font-weight:600;cursor:pointer;">
+          <i data-lucide="download" style="width:13px;height:13px;"></i> 내보내기
+        </button>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;">
+          <thead>
+            <tr style="background:#21253a;">
+              <th style="padding:12px 20px;text-align:left;font-size:11px;font-weight:700;color:#8b92b8;letter-spacing:.05em;border-bottom:1px solid #2e3350;">메뉴 항목 (Menu Item)</th>
+              <th style="padding:12px 20px;text-align:left;font-size:11px;font-weight:700;color:#8b92b8;letter-spacing:.05em;border-bottom:1px solid #2e3350;">감지된 알레르기 (Allergen)</th>
+              <th style="padding:12px 20px;text-align:center;font-size:11px;font-weight:700;color:#8b92b8;letter-spacing:.05em;border-bottom:1px solid #2e3350;">해당 학생 수</th>
+              <th style="padding:12px 20px;text-align:center;font-size:11px;font-weight:700;color:#8b92b8;letter-spacing:.05em;border-bottom:1px solid #2e3350;">상태 (Status)</th>
+            </tr>
+          </thead>
+          <tbody id="menu-table">
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Right Panel: Pipeline + Mini Stats -->
+    <div style="display:flex;flex-direction:column;gap:16px;">
+
+      <!-- Pipeline Flow -->
+      <div style="background:#1a1d27;border:1px solid #2e3350;border-radius:16px;padding:20px;">
+        <div style="font-size:13px;font-weight:800;color:#e2e8f0;margin-bottom:4px;">자동화 파이프라인</div>
+        <div style="font-size:10px;color:#8b92b8;margin-bottom:16px;">Python Automated Parsing Pipeline</div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div class="pipeline-step" style="border-color:#6366f1;background:rgba(99,102,241,.06);">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="background:#6366f1;border-radius:6px;padding:5px;"><i data-lucide="database" style="width:12px;height:12px;color:#fff;"></i></div>
+              <div>
+                <div style="font-size:11px;font-weight:700;color:#818cf8;">① NEIS API 수신</div>
+                <div style="font-size:10px;color:#8b92b8;">오늘 급식 식단 JSON 수신</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pipeline-arrow">↓</div>
+
+          <div class="pipeline-step">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="background:#0ea5e9;border-radius:6px;padding:5px;"><i data-lucide="filter" style="width:12px;height:12px;color:#fff;"></i></div>
+              <div>
+                <div style="font-size:11px;font-weight:700;color:#38bdf8;">② DB 학생 필터링</div>
+                <div style="font-size:10px;color:#8b92b8;">알레르기 등록 학생과 교차 분석</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pipeline-arrow">↓</div>
+
+          <div class="pipeline-step" style="border-color:#f43f5e;background:rgba(244,63,94,.05);">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="background:#f43f5e;border-radius:6px;padding:5px;"><i data-lucide="bell" style="width:12px;height:12px;color:#fff;"></i></div>
+              <div>
+                <div style="font-size:11px;font-weight:700;color:#fb7185;">③ 카카오/인스타 푸시</div>
+                <div style="font-size:10px;color:#8b92b8;">학부모 알림 메시지 자동 발송</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Code mockup -->
+        <div class="code-block" style="margin-top:16px;">
+          <div style="color:#8b92b8;margin-bottom:6px;"># neis_parser.py</div>
+          <div><span style="color:#818cf8;">def</span> <span style="color:#34d399;">run_pipeline</span>():</div>
+          <div style="padding-left:12px;"><span style="color:#38bdf8;">menu</span> = neis_api.<span style="color:#fbbf24;">fetch_today</span>()</div>
+          <div style="padding-left:12px;"><span style="color:#38bdf8;">hits</span> = db.<span style="color:#fbbf24;">match_allergens</span>(menu)</div>
+          <div style="padding-left:12px;"><span style="color:#38bdf8;">kakao</span>.<span style="color:#fbbf24;">send_alerts</span>(hits)</div>
+          <div style="padding-left:12px;"><span style="color:#38bdf8;">log</span>.<span style="color:#fbbf24;">write</span>(hits, <span style="color:#fb7185;">"sent"</span>)</div>
+        </div>
+      </div>
+
+      <!-- Quick Stats -->
+      <div style="background:#1a1d27;border:1px solid #2e3350;border-radius:16px;padding:20px;">
+        <div style="font-size:13px;font-weight:800;color:#e2e8f0;margin-bottom:16px;">알레르기 현황 Top 5</div>
+        <div id="top-allergens" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </div>
+
+      <!-- Recent Alert -->
+      <div style="background:#1a1d27;border:1px solid #2e3350;border-radius:16px;padding:20px;">
+        <div style="font-size:13px;font-weight:800;color:#e2e8f0;margin-bottom:12px;">최근 발송 알림</div>
+        <div style="display:flex;flex-direction:column;gap:10px;" id="recent-alerts"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// Table data
+const menuData = [
+  { menu:'제육볶음', allergen:'돼지고기', count:12, status:'sent' },
+  { menu:'잡곡밥', allergen:'밀, 대두', count:8, status:'sent' },
+  { menu:'미역국', allergen:'조개류', count:5, status:'pending' },
+  { menu:'계란말이', allergen:'난류 (알류)', count:21, status:'sent' },
+  { menu:'우유 급식', allergen:'우유', count:7, status:'pending' },
+  { menu:'땅콩강정', allergen:'땅콩', count:4, status:'sent' },
+  { menu:'새우튀김', allergen:'새우, 밀', count:9, status:'sent' },
+  { menu:'토마토 샐러드', allergen:'토마토', count:3, status:'pending' },
+];
+
+const tbody = document.getElementById('menu-table');
+menuData.forEach((row,i) => {
+  const tr = document.createElement('tr');
+  tr.className = 'table-row';
+  tr.style.borderBottom = '1px solid #2e3350';
+  tr.innerHTML = `
+    <td style="padding:14px 20px;font-size:13px;font-weight:600;color:#e2e8f0;">${row.menu}</td>
+    <td style="padding:14px 20px;">
+      <div style="display:flex;flex-wrap:wrap;gap:4px;">
+        ${row.allergen.split(',').map(a=>`<span style="background:rgba(251,191,36,.1);color:#fbbf24;border:1px solid rgba(251,191,36,.2);border-radius:6px;padding:2px 8px;font-size:11px;font-weight:600;">${a.trim()}</span>`).join('')}
+      </div>
+    </td>
+    <td style="padding:14px 20px;text-align:center;">
+      <span style="font-size:18px;font-weight:800;color:${row.count>=10?'#fb7185':'#e2e8f0'};">${row.count}</span>
+      <span style="font-size:11px;color:#8b92b8;">명</span>
+    </td>
+    <td style="padding:14px 20px;text-align:center;">
+      ${row.status==='sent'
+        ? `<span class="badge badge-sent"><i data-lucide="check-circle" style="width:11px;height:11px;"></i> 알림 발송됨</span>`
+        : `<span class="badge badge-pending"><i data-lucide="clock" style="width:11px;height:11px;"></i> 발송 대기</span>`}
+    </td>
+  `;
+  tbody.appendChild(tr);
+});
+
+// Top allergens
+const topData = [
+  { name:'난류 (알류)', count:21, color:'#6366f1' },
+  { name:'우유', count:18, color:'#0ea5e9' },
+  { name:'밀', count:15, color:'#f59e0b' },
+  { name:'대두 (콩)', count:12, color:'#10b981' },
+  { name:'새우', count:9, color:'#f43f5e' },
+];
+const maxCount = 21;
+document.getElementById('top-allergens').innerHTML = topData.map(a=>`
+  <div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+      <span style="font-size:11px;font-weight:600;color:#c4c9e2;">${a.name}</span>
+      <span style="font-size:11px;font-weight:700;color:${a.color};">${a.count}명</span>
+    </div>
+    <div style="height:6px;background:#21253a;border-radius:10px;">
+      <div style="height:100%;width:${(a.count/maxCount*100).toFixed(0)}%;background:${a.color};border-radius:10px;transition:width 1s;"></div>
+    </div>
+  </div>
+`).join('');
+
+// Recent alerts
+const alertData = [
+  { msg:'계란말이 알림 → 21명 학부모', time:'15:50', ok:true },
+  { msg:'제육볶음 알림 → 12명 학부모', time:'15:50', ok:true },
+  { msg:'새우튀김 알림 → 9명 학부모', time:'15:50', ok:true },
+];
+document.getElementById('recent-alerts').innerHTML = alertData.map(a=>`
+  <div style="display:flex;align-items:center;gap:10px;padding:8px;background:#21253a;border-radius:10px;">
+    <div style="width:28px;height:28px;border-radius:8px;background:${a.ok?'rgba(52,211,153,.15)':'rgba(244,63,94,.12)'};display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+      <i data-lucide="${a.ok?'check':'x'}" style="width:12px;height:12px;color:${a.ok?'#34d399':'#fb7185'};"></i>
+    </div>
+    <div style="flex:1;min-width:0;">
+      <div style="font-size:11px;font-weight:600;color:#c4c9e2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${a.msg}</div>
+      <div style="font-size:10px;color:#8b92b8;">${a.time} · 카카오톡</div>
+    </div>
+  </div>
+`).join('');
+
+lucide.createIcons();
+
+function setActive(el) {
+  document.querySelectorAll('.sidebar-item').forEach(i=>i.classList.remove('active'));
+  el.classList.add('active');
+}
+</script>
+</body>
+</html>
